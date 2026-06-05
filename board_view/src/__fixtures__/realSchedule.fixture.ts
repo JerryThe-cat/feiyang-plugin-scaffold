@@ -1,0 +1,51 @@
+// 自动生成，请勿手改 —— 由 scripts/gen-real-fixture.cjs 从一次真实大修报名数据生成。
+// 姓名已匿名化、QQ/电话已剔除；性别/部门/报名时段保持真实，以保留算法行为。
+import type { StaffApplicant, TechApplicant } from '../scheduler';
+
+export const STAFF_REAL: StaffApplicant[] = [
+  {"recordId":"staff-01","name":"干事01","gender":"男","departments":["维修部"],"appliedSlots":["8:00 - 10:00","10:00 - 12:00"]},
+  {"recordId":"staff-02","name":"干事02","gender":"女","departments":["维修部","设计部"],"appliedSlots":["8:00 - 10:00","10:00 - 12:00","12:00 - 14:00","14:00 - 16:00","16:00 - 18:00"]},
+  {"recordId":"staff-03","name":"干事03","gender":"男","departments":["维修部","流媒部","行政部","设计部"],"appliedSlots":["16:00 - 18:00","14:00 - 16:00","12:00 - 14:00","10:00 - 12:00","8:00 - 10:00"]},
+  {"recordId":"staff-04","name":"干事04","gender":"男","departments":["维修部"],"appliedSlots":["14:00 - 16:00","12:00 - 14:00"]},
+  {"recordId":"staff-05","name":"干事05","gender":"男","departments":["维修部"],"appliedSlots":["10:00 - 12:00"]},
+  {"recordId":"staff-06","name":"干事06","gender":"男","departments":["设计部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-07","name":"干事07","gender":"男","departments":["维修部"],"appliedSlots":["8:00 - 10:00"]},
+  {"recordId":"staff-08","name":"干事08","gender":"男","departments":["研发部","流媒部","设计部"],"appliedSlots":["10:00 - 12:00","12:00 - 14:00","14:00 - 16:00","8:00 - 10:00","16:00 - 18:00"]},
+  {"recordId":"staff-09","name":"干事09","gender":"男","departments":["维修部","设计部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-10","name":"干事10","gender":"男","departments":["维修部","研发部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-11","name":"干事11","gender":"男","departments":["维修部"],"appliedSlots":["12:00 - 14:00","14:00 - 16:00"]},
+  {"recordId":"staff-12","name":"干事12","gender":"男","departments":["研发部"],"appliedSlots":["10:00 - 12:00","16:00 - 18:00"]},
+  {"recordId":"staff-13","name":"干事13","gender":"男","departments":["维修部"],"appliedSlots":["8:00 - 10:00","10:00 - 12:00","12:00 - 14:00","14:00 - 16:00","16:00 - 18:00"]},
+  {"recordId":"staff-14","name":"干事14","gender":"女","departments":["维修部"],"appliedSlots":["14:00 - 16:00","16:00 - 18:00","12:00 - 14:00"]},
+  {"recordId":"staff-15","name":"干事15","gender":"女","departments":["维修部","行政部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-16","name":"干事16","gender":"男","departments":["维修部","研发部"],"appliedSlots":["10:00 - 12:00","12:00 - 14:00"]},
+  {"recordId":"staff-17","name":"干事17","gender":"女","departments":["维修部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-18","name":"干事18","gender":"女","departments":["维修部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-19","name":"干事19","gender":"男","departments":["维修部","研发部"],"appliedSlots":["12:00 - 14:00","14:00 - 16:00","16:00 - 18:00"]},
+  {"recordId":"staff-20","name":"干事20","gender":"男","departments":["维修部"],"appliedSlots":["14:00 - 16:00"]},
+  {"recordId":"staff-21","name":"干事21","gender":"女","departments":["行政部"],"appliedSlots":["16:00 - 18:00","14:00 - 16:00"]},
+  {"recordId":"staff-22","name":"干事22","gender":"男","departments":["行政部"],"appliedSlots":["14:00 - 16:00","16:00 - 18:00"]},
+  {"recordId":"staff-23","name":"干事23","gender":"女","departments":["维修部"],"appliedSlots":["16:00 - 18:00"]},
+  {"recordId":"staff-24","name":"干事24","gender":"男","departments":["维修部","研发部"],"appliedSlots":["10:00 - 12:00","14:00 - 16:00","16:00 - 18:00"]},
+  {"recordId":"staff-25","name":"干事25","gender":"男","departments":["维修部"],"appliedSlots":["16:00 - 18:00"]},
+  {"recordId":"staff-26","name":"干事26","gender":"女","departments":["维修部","研发部"],"appliedSlots":["10:00 - 12:00","12:00 - 14:00"]},
+  {"recordId":"staff-27","name":"干事27","gender":"女","departments":["研发部"],"appliedSlots":["14:00 - 16:00"]},
+];
+
+export const TECH_REAL: TechApplicant[] = [
+  {"recordId":"tech-01","name":"技术员01","appliedSlots":["9:00 - 11:00"]},
+  {"recordId":"tech-02","name":"技术员02","appliedSlots":["9:00 - 11:00","11:00 - 13:00","13:00 - 15:00"]},
+  {"recordId":"tech-03","name":"技术员03","appliedSlots":["11:00 - 13:00","13:00 - 15:00"]},
+  {"recordId":"tech-04","name":"技术员04","appliedSlots":["15:00 - 17:00","11:00 - 13:00"]},
+  {"recordId":"tech-05","name":"技术员05","appliedSlots":["13:00 - 15:00","15:00 - 17:00"]},
+  {"recordId":"tech-06","name":"技术员06","appliedSlots":["9:00 - 11:00"]},
+  {"recordId":"tech-07","name":"技术员07","appliedSlots":["13:00 - 15:00"]},
+  {"recordId":"tech-08","name":"技术员08","appliedSlots":["9:00 - 11:00","11:00 - 13:00","13:00 - 15:00","15:00 - 17:00"]},
+  {"recordId":"tech-09","name":"技术员09","appliedSlots":["9:00 - 11:00","11:00 - 13:00"]},
+  {"recordId":"tech-10","name":"技术员10","appliedSlots":["13:00 - 15:00","15:00 - 17:00"]},
+  {"recordId":"tech-11","name":"技术员11","appliedSlots":["15:00 - 17:00","13:00 - 15:00"]},
+  {"recordId":"tech-12","name":"技术员12","appliedSlots":["13:00 - 15:00","11:00 - 13:00"]},
+  {"recordId":"tech-13","name":"技术员13","appliedSlots":["15:00 - 17:00"]},
+  {"recordId":"tech-14","name":"技术员14","appliedSlots":["13:00 - 15:00","15:00 - 17:00"]},
+  {"recordId":"tech-15","name":"技术员15","appliedSlots":["13:00 - 15:00","15:00 - 17:00"]},
+];

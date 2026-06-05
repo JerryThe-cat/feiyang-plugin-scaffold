@@ -4,3 +4,6 @@ dist/
 *.log
 .env
 .env.local
+
+# 真实成员数据（含姓名/QQ/电话），仅本地用于生成匿名基准，不入库
+test_data/
