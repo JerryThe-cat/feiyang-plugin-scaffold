@@ -1,45 +1,26 @@
-export const DEPARTMENTS = ['维修部', '研发部', '行政部', '流媒部', '设计部'] as const;
+import { DEFAULT_RULES } from './schedulingRules';
 
-export const STAFF_TIME_SLOTS: string[] = [
-  '8:00 - 10:00',
-  '10:00 - 12:00',
-  '12:00 - 14:00',
-  '14:00 - 16:00',
-  '16:00 - 18:00',
-];
-export const STAFF_TENTATIVE_SLOT = '暂定';
+// 时段（保留具名导出供 UI/算法使用，内部统一来自排班规则单一事实源）
+export const STAFF_TIME_SLOTS: string[] = DEFAULT_RULES.defaultStaffSlots;
+export const TECH_TIME_SLOTS: string[] = DEFAULT_RULES.defaultTechSlots;
 
-export const TECH_TIME_SLOTS: string[] = [
-  '9:00 - 11:00',
-  '11:00 - 13:00',
-  '13:00 - 15:00',
-  '15:00 - 17:00',
-];
+// 点位相关常量：全部派生自 DEFAULT_RULES，避免与算法两处口径不一致。
+export type Position = string;
 
-export const POSITION_ORDER = [
-  '1号位',
-  '4号位',
-  '5号位',
-  '6号位',
-  '机动位',
-  '学习位',
-] as const;
+export const POSITION_ORDER: readonly string[] = DEFAULT_RULES.positions.map((p) => p.name);
 
-export type Position = (typeof POSITION_ORDER)[number];
+export const POSITION_CAPACITY: Record<string, number> = Object.fromEntries(
+  DEFAULT_RULES.positions.map((p) => [p.name, p.capacity]),
+);
 
-export const POSITION_CAPACITY: Record<Position, number> = {
-  '1号位': 1,
-  '4号位': 1,
-  '5号位': 1,
-  '6号位': 1,
-  '机动位': 2,
-  '学习位': 1_000_000,
-};
+export const MAINTENANCE_PREFERRED_POSITIONS = new Set<string>(
+  DEFAULT_RULES.positions.filter((p) => p.maintenancePreferred).map((p) => p.name),
+);
 
-export const MAINTENANCE_PREFERRED_POSITIONS = new Set<Position>(['1号位', '4号位']);
-export const PREFERRED_DEPARTMENT = '维修部';
-export const ENDPOINT_SLOT_TARGET = 6;
+export const PREFERRED_DEPARTMENT = DEFAULT_RULES.preferredDepartment;
+export const ENDPOINT_SLOT_TARGET = DEFAULT_RULES.endpointSlotTarget;
 
+// 字段名（默认值；阶段3 起改为可由用户在界面映射到实际列）
 export const FIELD_STAFF_NAME = '姓名';
 export const FIELD_STAFF_GENDER = '性别';
 export const FIELD_STAFF_DEPARTMENT = '部门';

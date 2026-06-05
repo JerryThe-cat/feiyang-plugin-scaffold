@@ -1,13 +1,4 @@
-import {
-  ENDPOINT_SLOT_TARGET,
-  MAINTENANCE_PREFERRED_POSITIONS,
-  POSITION_CAPACITY,
-  POSITION_ORDER,
-  PREFERRED_DEPARTMENT,
-  Position,
-  STAFF_TIME_SLOTS,
-  TECH_TIME_SLOTS,
-} from './config';
+import { DEFAULT_RULES, SchedulingRules } from './schedulingRules';
 
 export interface StaffApplicant {
   recordId: string;
@@ -30,7 +21,7 @@ export interface StaffAssignment {
   recordId: string;
   name: string;
   slot: string;
-  position: Position;
+  position: string;
 }
 
 export interface TechAssignment {
@@ -53,11 +44,13 @@ export interface TechScheduleResult {
   summary: Record<string, unknown>;
 }
 
-const isMale = (gender: string): boolean =>
-  ['男', 'Male', 'male', 'M', 'm'].includes(gender.trim());
+type SlotPositionMap = Record<string, StaffApplicant[]>;
 
-const isMaintenance = (a: StaffApplicant): boolean =>
-  a.departments.includes(PREFERRED_DEPARTMENT);
+const isMale = (gender: string, rules: SchedulingRules): boolean =>
+  rules.maleGenderAliases.includes(gender.trim());
+
+const isMaintenance = (a: StaffApplicant, rules: SchedulingRules): boolean =>
+  a.departments.includes(rules.preferredDepartment);
 
 const staffAlreadyScheduled = (a: StaffApplicant): boolean =>
   !!a.alreadyAssignedSlot && !!a.alreadyAssignedPosition;
@@ -111,12 +104,8 @@ function slotProcessOrder(activeSlots: string[], endpointSlots: Set<string>): st
   return [...head, ...mid];
 }
 
-function posFull(occupants: StaffApplicant[], pos: Position): boolean {
-  return occupants.length >= POSITION_CAPACITY[pos];
-}
-
-function slotTotal(posMap: Record<Position, StaffApplicant[]>): number {
-  return POSITION_ORDER.reduce((acc, p) => acc + posMap[p].length, 0);
+function slotTotal(posMap: SlotPositionMap, positionNames: string[]): number {
+  return positionNames.reduce((acc, n) => acc + posMap[n].length, 0);
 }
 
 function pickCandidate(
@@ -125,6 +114,7 @@ function pickCandidate(
   slot: string,
   preferMaintenance: boolean,
   preferMale: boolean,
+  rules: SchedulingRules,
 ): StaffApplicant | null {
   let best: StaffApplicant | null = null;
   let bestKey: [number, number, number] | null = null;
@@ -134,8 +124,8 @@ function pickCandidate(
     if (!a.appliedSlots.includes(slot)) continue;
 
     const key: [number, number, number] = [
-      preferMaintenance && isMaintenance(a) ? 0 : 1,
-      preferMale && isMale(a.gender) ? 0 : 1,
+      preferMaintenance && isMaintenance(a, rules) ? 0 : 1,
+      preferMale && isMale(a.gender, rules) ? 0 : 1,
       a.appliedSlots.length,
     ];
 
@@ -155,6 +145,7 @@ function pickCandidate(
 export function scheduleStaff(
   rawApplicants: StaffApplicant[],
   timeSlots?: string[],
+  rules: SchedulingRules = DEFAULT_RULES,
 ): StaffScheduleResult {
   const result: StaffScheduleResult = {
     assignments: [],
@@ -162,7 +153,18 @@ export function scheduleStaff(
     unassigned: [],
     summary: {},
   };
-  const validSlots: string[] = timeSlots ? [...timeSlots] : [...STAFF_TIME_SLOTS];
+  const validSlots: string[] = timeSlots ? [...timeSlots] : [...rules.defaultStaffSlots];
+
+  // 由规则派生出各类点位与容量，算法据此驱动（不再写死点位名）。
+  const positions = rules.positions;
+  const positionNames = positions.map((p) => p.name);
+  const corePositions = positions.filter((p) => p.tier === 'core');
+  const maintenanceCore = corePositions.filter((p) => p.maintenancePreferred);
+  const flexPositions = positions.filter((p) => p.tier === 'flex');
+  const overflowName = (positions.find((p) => p.tier === 'overflow') ?? positions[positions.length - 1]).name;
+  const capacityOf = new Map(positions.map((p) => [p.name, p.capacity]));
+  const isFull = (posName: string, posMap: SlotPositionMap): boolean =>
+    posMap[posName].length >= (capacityOf.get(posName) ?? Number.POSITIVE_INFINITY);
 
   const applicants: StaffApplicant[] = [];
   for (const raw of rawApplicants) {
@@ -180,7 +182,13 @@ export function scheduleStaff(
 
   const activeSlots = activeTimeSlots(applicants, validSlots);
   if (activeSlots.length === 0) {
-    result.summary = { message: '无有效报名数据', slots: {} };
+    const reasons: string[] = [];
+    if (result.skipped.length > 0) reasons.push(`${result.skipped.length} 人已有完整安排被跳过`);
+    if (result.unassigned.length > 0) reasons.push(`${result.unassigned.length} 人无有效报名时段`);
+    result.summary = {
+      message: reasons.length > 0 ? `没有需要新排班的人员（${reasons.join('，')}）` : '无有效报名数据',
+      各时段: {},
+    };
     return result;
   }
 
@@ -189,68 +197,62 @@ export function scheduleStaff(
   const endpointSlots = new Set<string>([firstSlot, lastSlot]);
   const endpointSlotList: string[] = firstSlot === lastSlot ? [firstSlot] : [firstSlot, lastSlot];
 
-  const slotSlots: Record<string, Record<Position, StaffApplicant[]>> = {};
+  const slotSlots: Record<string, SlotPositionMap> = {};
   for (const s of activeSlots) {
-    const posMap = {} as Record<Position, StaffApplicant[]>;
-    for (const p of POSITION_ORDER) posMap[p] = [];
+    const posMap: SlotPositionMap = {};
+    for (const n of positionNames) posMap[n] = [];
     slotSlots[s] = posMap;
   }
 
   const assignedIds = new Set<string>();
   const processOrder = slotProcessOrder(activeSlots, endpointSlots);
 
-  // Pass 1: 维修部填 1/4 号位
+  const place = (slot: string, posName: string, cand: StaffApplicant) => {
+    slotSlots[slot][posName].push(cand);
+    assignedIds.add(cand.recordId);
+  };
+
+  // Pass 1: 偏好部门优先占据 maintenancePreferred 的 core 点位（每位一轮）
   for (const slot of processOrder) {
-    for (const pos of ['1号位', '4号位'] as Position[]) {
-      if (posFull(slotSlots[slot][pos], pos)) continue;
-      const cand = pickCandidate(applicants, assignedIds, slot, true, endpointSlots.has(slot));
-      if (cand) {
-        slotSlots[slot][pos].push(cand);
-        assignedIds.add(cand.recordId);
-      }
+    for (const pos of maintenanceCore) {
+      if (isFull(pos.name, slotSlots[slot])) continue;
+      const cand = pickCandidate(applicants, assignedIds, slot, true, endpointSlots.has(slot), rules);
+      if (cand) place(slot, pos.name, cand);
     }
   }
 
-  // Pass 2: 补齐 1/4/5/6 号位
+  // Pass 2: 补齐所有 core 点位（是否偏好部门由各点位自带标记决定）
   for (const slot of processOrder) {
-    for (const pos of ['1号位', '4号位', '5号位', '6号位'] as Position[]) {
-      while (!posFull(slotSlots[slot][pos], pos)) {
-        const cand = pickCandidate(
-          applicants,
-          assignedIds,
-          slot,
-          MAINTENANCE_PREFERRED_POSITIONS.has(pos),
-          endpointSlots.has(slot),
-        );
+    for (const pos of corePositions) {
+      while (!isFull(pos.name, slotSlots[slot])) {
+        const cand = pickCandidate(applicants, assignedIds, slot, pos.maintenancePreferred, endpointSlots.has(slot), rules);
         if (!cand) break;
-        slotSlots[slot][pos].push(cand);
-        assignedIds.add(cand.recordId);
+        place(slot, pos.name, cand);
       }
     }
   }
 
-  // Pass 3: 机动位 (≤2)
+  // Pass 3: 补齐 flex（机动）点位
   for (const slot of processOrder) {
-    const pos: Position = '机动位';
-    while (!posFull(slotSlots[slot][pos], pos)) {
-      const cand = pickCandidate(applicants, assignedIds, slot, false, endpointSlots.has(slot));
-      if (!cand) break;
-      slotSlots[slot][pos].push(cand);
-      assignedIds.add(cand.recordId);
+    for (const pos of flexPositions) {
+      while (!isFull(pos.name, slotSlots[slot])) {
+        const cand = pickCandidate(applicants, assignedIds, slot, false, endpointSlots.has(slot), rules);
+        if (!cand) break;
+        place(slot, pos.name, cand);
+      }
     }
   }
 
-  // Pass 4: 首末时段补齐到 ≥6（若首末是同一段，不重复处理）
+  // Pass 4: 首末时段补齐到目标人数（补进 overflow 位）
   for (const slot of endpointSlotList) {
-    while (slotTotal(slotSlots[slot]) < ENDPOINT_SLOT_TARGET) {
-      const cand = pickCandidate(applicants, assignedIds, slot, false, true);
+    while (slotTotal(slotSlots[slot], positionNames) < rules.endpointSlotTarget) {
+      const cand = pickCandidate(applicants, assignedIds, slot, false, true, rules);
       if (!cand) break;
-      slotSlots[slot]['学习位'].push(cand);
-      assignedIds.add(cand.recordId);
+      place(slot, overflowName, cand);
     }
   }
 
-  // Pass 5: 剩余进学习位
+  // Pass 5: 剩余人员进 overflow 位（选当前最空的已报名时段）
   const remaining = applicants.filter((a) => !assignedIds.has(a.recordId));
   for (const a of remaining) {
     if (a.appliedSlots.length === 0) {
@@ -258,41 +260,42 @@ export function scheduleStaff(
       continue;
     }
     const target = a.appliedSlots.reduce((acc, s) =>
-      slotTotal(slotSlots[s]) < slotTotal(slotSlots[acc]) ? s : acc,
+      slotTotal(slotSlots[s], positionNames) < slotTotal(slotSlots[acc], positionNames) ? s : acc,
     );
-    slotSlots[target]['学习位'].push(a);
-    assignedIds.add(a.recordId);
+    place(target, overflowName, a);
   }
 
   for (const slot of activeSlots) {
-    for (const pos of POSITION_ORDER) {
-      for (const a of slotSlots[slot][pos]) {
-        result.assignments.push({ recordId: a.recordId, name: a.name, slot, position: pos });
+    for (const n of positionNames) {
+      for (const a of slotSlots[slot][n]) {
+        result.assignments.push({ recordId: a.recordId, name: a.name, slot, position: n });
       }
     }
   }
 
-  result.summary = buildStaffSummary(slotSlots, activeSlots, endpointSlots, endpointSlotList);
+  result.summary = buildStaffSummary(slotSlots, activeSlots, endpointSlots, endpointSlotList, positionNames, rules);
   return result;
 }
 
 function buildStaffSummary(
-  slotSlots: Record<string, Record<Position, StaffApplicant[]>>,
+  slotSlots: Record<string, SlotPositionMap>,
   activeSlots: string[],
   endpointSlots: Set<string>,
   endpointSlotList: string[],
+  positionNames: string[],
+  rules: SchedulingRules,
 ): Record<string, unknown> {
   const slotStats: Record<string, unknown> = {};
   let total = 0;
   for (const slot of activeSlots) {
     const perPos: Record<string, number> = {};
-    for (const p of POSITION_ORDER) perPos[p] = slotSlots[slot][p].length;
+    for (const n of positionNames) perPos[n] = slotSlots[slot][n].length;
     const st = Object.values(perPos).reduce((a, b) => a + b, 0);
     total += st;
     slotStats[slot] = {
       总人数: st,
       按点位: perPos,
-      首末目标差额: endpointSlots.has(slot) ? Math.max(ENDPOINT_SLOT_TARGET - st, 0) : 0,
+      首末目标差额: endpointSlots.has(slot) ? Math.max(rules.endpointSlotTarget - st, 0) : 0,
     };
   }
   return { 总分配人数: total, 各时段: slotStats, 首末时段: endpointSlotList };
@@ -301,6 +304,7 @@ function buildStaffSummary(
 export function scheduleTechnicians(
   rawApplicants: TechApplicant[],
   timeSlots?: string[],
+  rules: SchedulingRules = DEFAULT_RULES,
 ): TechScheduleResult {
   const result: TechScheduleResult = {
     assignments: [],
@@ -308,7 +312,7 @@ export function scheduleTechnicians(
     unassigned: [],
     summary: {},
   };
-  const validSlots: string[] = timeSlots ? [...timeSlots] : [...TECH_TIME_SLOTS];
+  const validSlots: string[] = timeSlots ? [...timeSlots] : [...rules.defaultTechSlots];
 
   const applicants: TechApplicant[] = [];
   for (const raw of rawApplicants) {

@@ -352,3 +352,66 @@ details > summary {
   animation: spin 0.6s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* 排班结果可视化 */
+.sched {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}
+.sched-slot {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  background: var(--bg-input);
+}
+.sched-slot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.sched-count { font-size: 11px; color: var(--text-tertiary); font-weight: 500; }
+.sched-row {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  align-items: flex-start;
+}
+.sched-row + .sched-row { border-top: 1px dashed var(--border); }
+.sched-pos {
+  flex: 0 0 56px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding-top: 2px;
+}
+.sched-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.sched-name {
+  display: inline-flex;
+  padding: 2px 10px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: 12px;
+}
+.sched-note {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* 写回覆盖确认 */
+.confirm-box {
+  border: 1.5px solid var(--accent);
+  background: var(--accent-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-top: 12px;
+}
+.confirm-box .confirm-title { font-weight: 600; font-size: 13px; margin-bottom: 6px; }

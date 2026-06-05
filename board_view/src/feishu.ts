@@ -7,17 +7,7 @@ import {
   ISelectFieldMeta,
   IWidgetTable,
 } from '@lark-opdev/block-bitable-api';
-import {
-  FIELD_STAFF_APPLIED_SLOTS,
-  FIELD_STAFF_ASSIGNED_POSITION,
-  FIELD_STAFF_ASSIGNED_SLOT,
-  FIELD_STAFF_DEPARTMENT,
-  FIELD_STAFF_GENDER,
-  FIELD_STAFF_NAME,
-  FIELD_TECH_APPLIED_SLOTS,
-  FIELD_TECH_ASSIGNED_SLOT,
-  FIELD_TECH_NAME,
-} from './config';
+import type { FieldMapping } from './fieldMapping';
 import {
   StaffApplicant,
   StaffAssignment,
@@ -36,36 +26,6 @@ export interface FieldBrief {
   type: FieldType;
   options?: string[];
 }
-
-export type StaffFieldMap = {
-  name: string;
-  gender: string;
-  department: string;
-  appliedSlots: string;
-  assignedSlot: string;
-  assignedPosition: string;
-};
-
-export type TechFieldMap = {
-  name: string;
-  appliedSlots: string;
-  assignedSlot: string;
-};
-
-export const defaultStaffFieldMap = (): StaffFieldMap => ({
-  name: FIELD_STAFF_NAME,
-  gender: FIELD_STAFF_GENDER,
-  department: FIELD_STAFF_DEPARTMENT,
-  appliedSlots: FIELD_STAFF_APPLIED_SLOTS,
-  assignedSlot: FIELD_STAFF_ASSIGNED_SLOT,
-  assignedPosition: FIELD_STAFF_ASSIGNED_POSITION,
-});
-
-export const defaultTechFieldMap = (): TechFieldMap => ({
-  name: FIELD_TECH_NAME,
-  appliedSlots: FIELD_TECH_APPLIED_SLOTS,
-  assignedSlot: FIELD_TECH_ASSIGNED_SLOT,
-});
 
 const READ_CONCURRENCY = 16;
 const WRITE_CONCURRENCY = 8;
@@ -99,17 +59,14 @@ export async function listFields(tableId: string): Promise<FieldBrief[]> {
   }));
 }
 
-export async function getFieldOptions(tableId: string, fieldName: string): Promise<string[]> {
+export async function getFieldOptionsById(tableId: string, fieldId: string): Promise<string[]> {
   const fields = await listFields(tableId);
-  const target = fields.find((f) => f.name === fieldName);
-  return target?.options ?? [];
+  return fields.find((f) => f.id === fieldId)?.options ?? [];
 }
 
-async function buildFieldNameMap(table: IWidgetTable): Promise<Map<string, IFieldMeta>> {
+async function buildFieldIdMap(table: IWidgetTable): Promise<Map<string, IFieldMeta>> {
   const metas = await table.getFieldMetaList();
-  const map = new Map<string, IFieldMeta>();
-  for (const m of metas) map.set(m.name, m);
-  return map;
+  return new Map(metas.map((m) => [m.id, m]));
 }
 
 function cellToStringList(val: IOpenCellValue): string[] {
@@ -184,54 +141,41 @@ async function loadRecordFields(
 
 export async function loadStaffApplicants(
   tableId: string,
-  fieldMap: StaffFieldMap,
+  mapping: FieldMapping,
 ): Promise<StaffApplicant[]> {
   const table = await bitable.base.getTableById(tableId);
-  const nameMap = await buildFieldNameMap(table);
   const recordIds = (await table.getRecordIdList()).filter((r): r is string => !!r);
-  const fid = (key: keyof StaffFieldMap) => nameMap.get(fieldMap[key])?.id;
-  const idName = fid('name');
-  const idGender = fid('gender');
-  const idDept = fid('department');
-  const idApplied = fid('appliedSlots');
-  const idAssignedSlot = fid('assignedSlot');
-  const idAssignedPos = fid('assignedPosition');
 
   return mapWithLimit(recordIds, READ_CONCURRENCY, async (recordId) => {
     const fields = await loadRecordFields(table, recordId);
     const pick = (id: string | undefined): IOpenCellValue => (id ? fields[id] ?? null : null);
     return {
       recordId,
-      name: cellToString(pick(idName)),
-      gender: cellToString(pick(idGender)),
-      departments: cellToStringList(pick(idDept)),
-      appliedSlots: cellToStringList(pick(idApplied)),
-      alreadyAssignedSlot: cellToString(pick(idAssignedSlot)) || undefined,
-      alreadyAssignedPosition: cellToString(pick(idAssignedPos)) || undefined,
+      name: cellToString(pick(mapping.name)),
+      gender: cellToString(pick(mapping.gender)),
+      departments: cellToStringList(pick(mapping.department)),
+      appliedSlots: cellToStringList(pick(mapping.appliedSlots)),
+      alreadyAssignedSlot: cellToString(pick(mapping.assignedSlot)) || undefined,
+      alreadyAssignedPosition: cellToString(pick(mapping.assignedPosition)) || undefined,
     };
   });
 }
 
 export async function loadTechApplicants(
   tableId: string,
-  fieldMap: TechFieldMap,
+  mapping: FieldMapping,
 ): Promise<TechApplicant[]> {
   const table = await bitable.base.getTableById(tableId);
-  const nameMap = await buildFieldNameMap(table);
   const recordIds = (await table.getRecordIdList()).filter((r): r is string => !!r);
-  const fid = (key: keyof TechFieldMap) => nameMap.get(fieldMap[key])?.id;
-  const idName = fid('name');
-  const idApplied = fid('appliedSlots');
-  const idAssignedSlot = fid('assignedSlot');
 
   return mapWithLimit(recordIds, READ_CONCURRENCY, async (recordId) => {
     const fields = await loadRecordFields(table, recordId);
     const pick = (id: string | undefined): IOpenCellValue => (id ? fields[id] ?? null : null);
     return {
       recordId,
-      name: cellToString(pick(idName)),
-      appliedSlots: cellToStringList(pick(idApplied)),
-      alreadyAssignedSlot: cellToString(pick(idAssignedSlot)) || undefined,
+      name: cellToString(pick(mapping.name)),
+      appliedSlots: cellToStringList(pick(mapping.appliedSlots)),
+      alreadyAssignedSlot: cellToString(pick(mapping.assignedSlot)) || undefined,
     };
   });
 }
@@ -258,28 +202,33 @@ function buildSelectCellValue(
   return meta.type === FieldType.MultiSelect ? [single] : single;
 }
 
-function requireSelectMeta(meta: IFieldMeta | undefined, label: string): ISelectFieldMeta {
-  if (!meta) throw new Error(`找不到字段「${label}」，请检查表格字段名`);
-  if (!isSelectMeta(meta)) throw new Error(`字段「${label}」不是单选/多选类型`);
+function requireSelectMetaById(
+  idMap: Map<string, IFieldMeta>,
+  fieldId: string | undefined,
+  label: string,
+): ISelectFieldMeta {
+  const meta = fieldId ? idMap.get(fieldId) : undefined;
+  if (!meta) throw new Error(`找不到「${label}」对应的字段，请在「字段对应」里重新指定`);
+  if (!isSelectMeta(meta)) throw new Error(`「${label}」对应的字段不是单选/多选类型`);
   return meta;
 }
 
 export async function writeStaffAssignments(
   tableId: string,
-  fieldMap: StaffFieldMap,
+  mapping: FieldMapping,
   assignments: StaffAssignment[],
 ): Promise<number> {
   if (assignments.length === 0) return 0;
   const table = await bitable.base.getTableById(tableId);
-  const nameMap = await buildFieldNameMap(table);
-  const slotMeta = requireSelectMeta(nameMap.get(fieldMap.assignedSlot), fieldMap.assignedSlot);
-  const posMeta = requireSelectMeta(nameMap.get(fieldMap.assignedPosition), fieldMap.assignedPosition);
+  const idMap = await buildFieldIdMap(table);
+  const slotMeta = requireSelectMetaById(idMap, mapping.assignedSlot, '安排时间段');
+  const posMeta = requireSelectMetaById(idMap, mapping.assignedPosition, '安排位置');
   const slotOpts = optionLookup(slotMeta);
   const posOpts = optionLookup(posMeta);
 
   await mapWithLimit(assignments, WRITE_CONCURRENCY, async (a) => {
-    const slotVal = buildSelectCellValue(slotMeta, fieldMap.assignedSlot, slotOpts, a.slot);
-    const posVal = buildSelectCellValue(posMeta, fieldMap.assignedPosition, posOpts, a.position);
+    const slotVal = buildSelectCellValue(slotMeta, '安排时间段', slotOpts, a.slot);
+    const posVal = buildSelectCellValue(posMeta, '安排位置', posOpts, a.position);
     await table.setRecord(a.recordId, {
       fields: {
         [slotMeta.id]: slotVal,
@@ -292,20 +241,65 @@ export async function writeStaffAssignments(
 
 export async function writeTechAssignments(
   tableId: string,
-  fieldMap: TechFieldMap,
+  mapping: FieldMapping,
   assignments: TechAssignment[],
 ): Promise<number> {
   if (assignments.length === 0) return 0;
   const table = await bitable.base.getTableById(tableId);
-  const nameMap = await buildFieldNameMap(table);
-  const slotMeta = requireSelectMeta(nameMap.get(fieldMap.assignedSlot), fieldMap.assignedSlot);
+  const idMap = await buildFieldIdMap(table);
+  const slotMeta = requireSelectMetaById(idMap, mapping.assignedSlot, '安排时间段');
   const slotOpts = optionLookup(slotMeta);
 
   await mapWithLimit(assignments, WRITE_CONCURRENCY, async (a) => {
-    const slotVal = buildSelectCellValue(slotMeta, fieldMap.assignedSlot, slotOpts, a.slot);
+    const slotVal = buildSelectCellValue(slotMeta, '安排时间段', slotOpts, a.slot);
     await table.setRecord(a.recordId, {
       fields: { [slotMeta.id]: slotVal },
     });
   });
   return assignments.length;
+}
+
+export interface CellSnapshot {
+  recordId: string;
+  fields: Record<string, IOpenCellValue>;
+}
+
+const cellIsEmpty = (v: IOpenCellValue): boolean => cellToStringList(v).length === 0;
+
+/** 写回前快照：读取一批记录在指定字段上的当前值，用于统计覆盖与支持撤销 */
+export async function snapshotCells(
+  tableId: string,
+  fieldIds: (string | undefined)[],
+  recordIds: string[],
+): Promise<CellSnapshot[]> {
+  const table = await bitable.base.getTableById(tableId);
+  const ids = fieldIds.filter((x): x is string => !!x);
+  return mapWithLimit(recordIds, READ_CONCURRENCY, async (recordId) => {
+    const all = await loadRecordFields(table, recordId);
+    const fields: Record<string, IOpenCellValue> = {};
+    for (const fid of ids) fields[fid] = all[fid] ?? null;
+    return { recordId, fields };
+  });
+}
+
+/** 统计快照中有多少条记录在目标字段上原本已有值（即写回会覆盖的条数） */
+export function countOverwrites(snapshots: CellSnapshot[], fieldIds: (string | undefined)[]): number {
+  const ids = fieldIds.filter((x): x is string => !!x);
+  return snapshots.filter((s) => ids.some((fid) => !cellIsEmpty(s.fields[fid]))).length;
+}
+
+/** 撤销：把快照里的原值写回（空值会清空对应单元格） */
+export async function restoreCells(
+  tableId: string,
+  snapshots: CellSnapshot[],
+  fieldIds: (string | undefined)[],
+): Promise<number> {
+  const table = await bitable.base.getTableById(tableId);
+  const ids = fieldIds.filter((x): x is string => !!x);
+  await mapWithLimit(snapshots, WRITE_CONCURRENCY, async (snap) => {
+    const fields: Record<string, IOpenCellValue> = {};
+    for (const fid of ids) fields[fid] = snap.fields[fid] ?? null;
+    await table.setRecord(snap.recordId, { fields });
+  });
+  return snapshots.length;
 }
